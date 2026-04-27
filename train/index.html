@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>海拉鲁鲈鱼的训练器</title>
+
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto;
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    color: white;
+}
+
+.container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.card {
+    background: rgba(255,255,255,0.06);
+    border-radius: 20px;
+    padding: 20px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+}
+
+h1 {
+    text-align: center;
+    font-size: 22px;
+    margin-bottom: 20px;
+}
+
+/* 🎯 动画核心 */
+.question {
+    text-align: center;
+    font-size: 8vw;
+    margin: 20px 0 10px;
+    color: #00ffd0;
+    transition: all 0.6s ease;
+}
+
+.question.out {
+    opacity: 0;
+    transform: scale(1.2) rotate(2deg);
+    filter: blur(8px);
+}
+
+.question.in {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    filter: blur(0);
+}
+
+.timer {
+    text-align: center;
+    font-size: 10vw;
+    color: #ff5e5e;
+    margin-bottom: 20px;
+}
+
+.section { margin: 20px 0; }
+.section-title { margin-bottom: 10px; opacity: 0.8; }
+
+.strings {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.string-btn {
+    padding: 12px;
+    text-align: center;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.08);
+    cursor: pointer;
+}
+
+.string-btn.active {
+    background: linear-gradient(135deg, #00c9ff, #92fe9d);
+    color: black;
+    font-weight: bold;
+}
+
+.accidentals {
+    display: flex;
+    gap: 10px;
+}
+
+.acc-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.08);
+    text-align: center;
+    cursor: pointer;
+}
+
+.acc-btn.active {
+    background: linear-gradient(135deg, #ff9a9e, #fad0c4);
+    color: black;
+    font-weight: bold;
+}
+
+select {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    background: rgba(255,255,255,0.1);
+    color: white;
+    font-size: 16px;
+}
+
+.buttons {
+    margin-top: 20px;
+    display: flex;
+    gap: 10px;
+}
+
+button {
+    flex: 1;
+    padding: 14px;
+    border-radius: 14px;
+    border: none;
+    font-size: 16px;
+}
+
+.start {
+    background: linear-gradient(135deg, #00c9ff, #92fe9d);
+    color: black;
+    font-weight: bold;
+}
+
+.stop {
+    background: rgba(255,255,255,0.15);
+    color: white;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<div class="card">
+
+<h1>🎸 海拉鲁鲈鱼的训练器</h1>
+
+<div class="question in" id="question">准备开始</div>
+<div class="timer" id="timer">--</div>
+
+<div class="section">
+    <div class="section-title">选择弦</div>
+    <div class="strings">
+        <div class="string-btn" data-value="1">1弦</div>
+        <div class="string-btn" data-value="2">2弦</div>
+        <div class="string-btn" data-value="3">3弦</div>
+        <div class="string-btn" data-value="4">4弦</div>
+        <div class="string-btn" data-value="5">5弦</div>
+        <div class="string-btn" data-value="6">6弦</div>
+    </div>
+</div>
+
+<div class="section">
+    <div class="section-title">升降号</div>
+    <div class="accidentals">
+        <div class="acc-btn" id="sharpBtn"># 升号</div>
+        <div class="acc-btn" id="flatBtn">b 降号</div>
+    </div>
+</div>
+
+<div class="section">
+    <div class="section-title">难度</div>
+    <select id="difficulty">
+        <option value="8">新手驾到（8秒）</option>
+        <option value="5">小有所成（5秒）</option>
+        <option value="3">高手进阶（3秒）</option>
+        <option value="2">出神入化（2秒）</option>
+        <option value="1">位列仙班（1秒）</option>
+    </select>
+</div>
+
+<div class="buttons">
+    <button class="start" onclick="startGame()">开始</button>
+    <button class="stop" onclick="stopGame()">停止</button>
+</div>
+
+</div>
+</div>
+
+<script>
+let interval = null;
+let timeLeft = 0;
+let maxTime = 0;
+
+let selectedStrings = [];
+let useSharp = false;
+let useFlat = false;
+
+let queue = [];
+let index = 0;
+let lastQuestion = "";
+
+const naturalNotes = ["C","D","E","F","G","A","B"];
+const sharpNotes = ["C#","D#","F#","G#","A#"];
+const flatNotes = ["Db","Eb","Gb","Ab","Bb"];
+
+// 弦选择
+document.querySelectorAll('.string-btn').forEach(btn=>{
+    btn.onclick = ()=>{
+        btn.classList.toggle('active');
+        const val = parseInt(btn.dataset.value);
+        selectedStrings.includes(val)
+            ? selectedStrings = selectedStrings.filter(v=>v!==val)
+            : selectedStrings.push(val);
+    };
+});
+
+// 升降号（✅允许同时选）
+sharpBtn.onclick = ()=>{
+    useSharp = !useSharp;
+    sharpBtn.classList.toggle("active");
+};
+
+flatBtn.onclick = ()=>{
+    useFlat = !useFlat;
+    flatBtn.classList.toggle("active");
+};
+
+// 洗牌
+function shuffle(arr){
+    let a = [...arr];
+    for(let i=a.length-1;i>0;i--){
+        let j=Math.floor(Math.random()*(i+1));
+        [a[i],a[j]]=[a[j],a[i]];
+    }
+    return a;
+}
+
+// 构建轮训队列
+function buildQueue(){
+    let pool = [...naturalNotes];
+    if(useSharp) pool = pool.concat(sharpNotes);
+    if(useFlat) pool = pool.concat(flatNotes);
+
+    // 1️⃣ 生成所有组合
+    let temp = [];
+    selectedStrings.forEach(s=>{
+        pool.forEach(n=>{
+            temp.push({
+                string: s,
+                note: n,
+                text: s + "弦 的 " + n
+            });
+        });
+    });
+
+    // 2️⃣ 打乱
+    temp = shuffle(temp);
+
+    // 3️⃣ 防止同弦连续（核心）
+    let result = [];
+    let lastString = null;
+
+    while(temp.length > 0){
+        let foundIndex = temp.findIndex(item => item.string !== lastString);
+
+        // 如果找不到不同弦（极端情况），就用第一个
+        if(foundIndex === -1) foundIndex = 0;
+
+        let item = temp.splice(foundIndex, 1)[0];
+        result.push(item.text);
+        lastString = item.string;
+    }
+
+    queue = result;
+    index = 0;
+
+    // 4️⃣ 防止跨轮重复
+    if(queue.length > 1 && queue[0] === lastQuestion){
+        [queue[0], queue[1]] = [queue[1], queue[0]];
+    }
+}
+
+// 获取下一个题目
+function getNext(){
+    if(index >= queue.length){
+        buildQueue();
+    }
+
+    let q = queue[index++];
+    lastQuestion = q;
+    return q;
+}
+
+// 动画
+function updateQuestion(text){
+    const el = document.getElementById("question");
+
+    el.classList.remove("in");
+    el.classList.add("out");
+
+    setTimeout(()=>{
+        el.innerText = text;
+        el.classList.remove("out");
+        el.classList.add("in");
+    }, maxTime <= 2 ? 120 : 300);
+}
+
+// 出题
+function generateQuestion(){
+    updateQuestion(getNext());
+    timeLeft = maxTime;
+    updateTimer();
+}
+
+function updateTimer(){
+    document.getElementById("timer").innerText = timeLeft + "s";
+}
+
+// 开始
+function startGame(){
+    if(selectedStrings.length === 0){
+        alert("请选择弦");
+        return;
+    }
+
+    stopGame();
+    maxTime = parseInt(document.getElementById("difficulty").value);
+
+    buildQueue();
+    generateQuestion();
+
+    interval = setInterval(()=>{
+        timeLeft--;
+        updateTimer();
+
+        if(timeLeft<=0){
+            generateQuestion();
+        }
+    },1000);
+}
+
+// 停止
+function stopGame(){
+    if(interval){
+        clearInterval(interval);
+        interval=null;
+    }
+    document.getElementById("timer").innerText="--";
+}
+</script>
+
+</body>
+</html>
